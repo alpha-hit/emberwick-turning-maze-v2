@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberwick — Bellbound Maze</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #fff6e8; --dim: #cdbce8; --gold: #ffc94d; --teal: #3fe0c5;
+    --red: #ff5d73; --panel: rgba(28, 16, 52, .88); --edge: #7b5ea7;
+  }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--ink); min-height: 100vh; padding: 10px 14px 14px;
+    background:
+      radial-gradient(900px 480px at 50% -8%, #5a3486 0%, transparent 60%),
+      radial-gradient(700px 500px at 88% 110%, #6e2b12 0%, transparent 55%),
+      linear-gradient(180deg, #1c1038, #120a28 70%);
+  }
+  header { text-align: center; }
+  h1 {
+    font-size: 34px; letter-spacing: .5px; line-height: 1.05;
+    color: var(--gold); text-shadow: 0 2px 0 #8a4d00, 0 0 26px rgba(255,150,40,.55);
+  }
+  h1 .flame { filter: drop-shadow(0 0 10px rgba(255,140,30,.9)); }
+  .tagline { color: var(--dim); font-size: 15px; margin-top: 2px; }
+  .tagline b { color: var(--ink); }
+
+  #hud {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    margin: 10px auto 6px; max-width: 1240px;
+  }
+  .pill {
+    background: var(--panel); border: 1.5px solid var(--edge); border-radius: 999px;
+    padding: 4px 11px; font-size: 15px; font-weight: 700; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .pill small { color: var(--dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .pill .hearts { color: var(--red); letter-spacing: 2px; }
+  .pill .keys { color: var(--gold); letter-spacing: 3px; }
+  #bellPill { position: relative; overflow: hidden; }
+  #bellFill {
+    position: absolute; inset: 0; width: 100%; transform-origin: left;
+    background: linear-gradient(90deg, rgba(255,160,40,.45), rgba(255,90,60,.45));
+  }
+  #bellPill span { position: relative; }
+  #bellPill.warn { border-color: var(--red); color: #ffd7dc; animation: pulse .45s infinite alternate; }
+  @keyframes pulse { from { box-shadow: 0 0 0 rgba(255,80,100,0);} to { box-shadow: 0 0 18px rgba(255,80,100,.85);} }
+  #dashPill.ready { border-color: var(--teal); color: var(--teal); }
+  button.pill { cursor: pointer; color: var(--ink); font-family: inherit; }
+  button.pill:hover { border-color: var(--gold); }
+
+  #objective {
+    text-align: center; font-size: 19px; font-weight: 800; color: var(--teal);
+    text-shadow: 0 1px 8px rgba(0,0,0,.6); min-height: 26px; margin-bottom: 8px;
+  }
+  #objective .hot { color: var(--gold); }
+
+  main { display: flex; gap: 14px; justify-content: center; align-items: flex-start; max-width: 1220px; margin: 0 auto; }
+  #stage { position: relative; flex: 1 1 auto; max-width: 960px; }
+  canvas {
+    display: block; width: 100%; height: auto; border-radius: 14px;
+    border: 3px solid var(--edge); box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06) inset;
+    background: #241545; touch-action: none;
+  }
+  #overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(14, 7, 32, .26); border-radius: 14px; padding: 18px;
+  }
+  #overlay[hidden] { display: none; }
+  .card {
+    background: linear-gradient(180deg, rgba(52,32,96,.97), rgba(32,18,64,.97));
+    border: 2px solid var(--edge); border-radius: 18px; padding: 24px 34px;
+    max-width: 640px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.6);
+  }
+  .card h2 { font-size: 38px; color: var(--gold); text-shadow: 0 2px 0 #8a4d00; }
+  .card .sub { letter-spacing: 5px; color: var(--teal); font-weight: 800; font-size: 13px; margin: 2px 0 12px; }
+  .card p { font-size: 16.5px; line-height: 1.5; color: #f3eaff; }
+  .card ul { text-align: left; margin: 12px auto 4px; max-width: 520px; font-size: 15.5px; line-height: 1.65; list-style: none; }
+  .card .stars { font-size: 34px; letter-spacing: 8px; color: var(--gold); text-shadow: 0 0 18px rgba(255,180,40,.8); }
+  .big-btn {
+    margin-top: 16px; font-family: inherit; font-size: 20px; font-weight: 900; cursor: pointer;
+    color: #3a1c00; background: linear-gradient(180deg, #ffd76e, #ff9d2e);
+    border: none; border-radius: 999px; padding: 13px 38px;
+    box-shadow: 0 6px 0 #a85a00, 0 14px 30px rgba(255,150,40,.35);
+  }
+  .big-btn:hover { filter: brightness(1.07); }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #a85a00; }
+  .card .fine { margin-top: 12px; font-size: 13.5px; color: var(--dim); }
+
+  aside { width: 228px; flex: 0 0 228px; display: flex; flex-direction: column; gap: 10px; }
+  .side {
+    background: var(--panel); border: 1.5px solid var(--edge); border-radius: 14px; padding: 12px 14px;
+  }
+  .side h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--gold); margin-bottom: 8px; }
+  .legend { list-style: none; font-size: 14.5px; line-height: 1.9; }
+  .swatch { display: inline-block; width: 15px; height: 15px; border-radius: 4px; margin-right: 8px; vertical-align: -2px; border: 1px solid rgba(255,255,255,.35); }
+  .controls { font-size: 14px; line-height: 1.85; color: var(--dim); }
+  .controls b { color: var(--ink); background: rgba(255,255,255,.1); border-radius: 5px; padding: 0 6px; }
+  #levelBtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #levelBtns button {
+    font-family: inherit; font-weight: 800; font-size: 15px; cursor: pointer; color: var(--ink);
+    background: rgba(255,255,255,.08); border: 1.5px solid var(--edge); border-radius: 9px; padding: 7px 0;
+  }
+  #levelBtns button.now { background: var(--gold); color: #3a1c00; border-color: var(--gold); }
+  #levelBtns button:hover { border-color: var(--gold); }
+
+  #pad { display: none; }
+  footer { text-align: center; color: var(--dim); font-size: 13px; margin-top: 10px; }
+  #autotest { font-family: monospace; font-size: 13px; color: var(--teal); text-align: center; margin-top: 6px; }
+
+  @media (max-width: 900px) {
+    aside { display: none; }
+    h1 { font-size: 30px; }
+    #pad {
+      display: grid; grid-template-columns: repeat(3, 62px); gap: 6px;
+      justify-content: center; margin: 12px auto 0;
+    }
+    #pad button {
+      font-size: 24px; padding: 12px 0; border-radius: 12px; cursor: pointer; color: var(--ink);
+      background: var(--panel); border: 1.5px solid var(--edge);
+    }
+    #pad .blank { visibility: hidden; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="flame">🔥</span> Emberwick</h1>
+  <p class="tagline">The <b>Bellbound Maze</b> — grab every <b>🗝 sun key</b>, escape through the <b>ember door</b>,
+     but every bell toll <b>flips the iron gates</b> while the <b>Warden</b> hunts you.</p>
+</header>
+
+<div id="hud">
+  <span class="pill" id="levelPill">Level 1/6 · The Gatehouse</span>
+  <span class="pill"><small>Keys</small><span class="keys" id="keysPill">○○</span></span>
+  <span class="pill"><span class="hearts" id="heartsPill">♥♥♥</span></span>
+  <span class="pill"><small>Time</small><span id="timePill">2:30</span></span>
+  <span class="pill" id="bellPill"><span id="bellFill"></span><span>🔔 <span id="bellText">16s</span></span></span>
+  <span class="pill"><small>Score</small><span id="scorePill">0</span></span>
+  <span class="pill ready" id="dashPill">💨 Dash ready</span>
+  <button class="pill" id="hintBtn" title="Hint trail (H)">💡 Hint −25</button>
+  <button class="pill" id="pauseBtn" title="Pause (P)">⏸</button>
+  <button class="pill" id="muteBtn" title="Mute (M)">🔊</button>
+</div>
+<div id="objective">Find 2 sun keys, then reach the ember door.</div>
+
+<main>
+  <div id="stage">
+    <canvas id="game" width="960" height="600"></canvas>
+    <div id="overlay"></div>
+  </div>
+  <aside>
+    <div class="side">
+      <h3>Legend</h3>
+      <ul class="legend">
+        <li><span class="swatch" style="background:#3fe0c5"></span>You, the lantern keeper</li>
+        <li><span class="swatch" style="background:#ff5d73"></span>The Warden — it hunts you</li>
+        <li><span class="swatch" style="background:#ffc94d"></span>Sun key — collect them all</li>
+        <li><span class="swatch" style="background:#57e389"></span>Ember door — escape here</li>
+        <li><span class="swatch" style="background:#ff8c2e"></span>Turning gate — flips at the bell</li>
+        <li><span class="swatch" style="background:#ffab4a"></span>Ember shard +50</li>
+      </ul>
+    </div>
+    <div class="side">
+      <h3>Controls</h3>
+      <p class="controls">
+        <b>WASD</b> / <b>←↑↓→</b> move<br>
+        <b>Space</b> dash (slip past the Warden)<br>
+        <b>H</b> hint trail · <b>P</b> pause<br>
+        <b>R</b> restart · <b>M</b> mute<br>
+        Swipe or pad on touch screens
+      </p>
+    </div>
+    <div class="side">
+      <h3>Descents</h3>
+      <div id="levelBtns"></div>
+    </div>
+  </aside>
+</main>
+
+<div id="pad">
+  <span class="blank"></span><button data-dir="up">▲</button><span class="blank"></span>
+  <button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button>
+</div>
+
+<footer>Six seeded descents · the whole maze is always in view · gates flip at every bell toll ·
+  every level is proven solvable with gates shut <i>and</i> open · one self-contained page, no assets, no network.</footer>
+<div id="autotest" hidden></div>
+
+<script src="src/maze.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
